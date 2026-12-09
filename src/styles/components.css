@@ -196,7 +196,22 @@ input:not([type="checkbox"]):not([type="radio"]), select, textarea { border-radi
 .field-hint, .field-error { margin: 0.4rem 0 0; font-family: var(--bz-sans); font-size: 0.9rem; overflow-wrap: anywhere; }
 .field-hint { color: var(--bz-text-muted); }
 .field-error, .form-error { color: var(--bz-amber-text); font-weight: 700; }
+.field-error { display: flex; align-items: flex-start; gap: 0.4rem; }
+.field-error svg { width: 1rem; height: 1rem; flex: 0 0 1rem; margin-top: 0.12rem; }
 .form-error { border-left: 3px solid var(--bz-amber-text); padding: 0.5rem 0.75rem; overflow-wrap: anywhere; }
+.form-error-summary { border-left: 3px solid var(--bz-amber-text); margin-block: 1rem; padding: 0.65rem 0.8rem; font-family: var(--bz-sans); overflow-wrap: anywhere; }
+.form-error-summary p { margin: 0 0 0.35rem; color: var(--bz-amber-text); font-weight: 700; }
+.form-error-summary ul { margin: 0; padding-left: 1.25rem; }
+.form-error-summary a { color: var(--bz-link); text-decoration: underline; text-underline-offset: 0.15em; }
+.form-field input[aria-invalid="true"] { border-color: var(--bz-amber-text); }
+.password-requirements { margin-top: 0.25rem; font-family: var(--bz-sans); }
+.password-requirements ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.35rem 0.75rem; margin: 0; padding: 0; list-style: none; }
+.password-requirements li { display: flex; min-width: 0; align-items: flex-start; gap: 0.4rem; font-size: 0.9rem; line-height: 1.35; overflow-wrap: anywhere; }
+.password-requirements li.is-met { color: var(--bz-amber-text); }
+.password-requirements li.is-not-met { color: var(--bz-text-muted); }
+.password-requirements svg { width: 1rem; height: 1rem; flex: 0 0 1rem; margin-top: 0.1rem; }
+.password-feedback { display: flex; min-width: 0; flex-wrap: wrap; justify-content: space-between; gap: 0.4rem 0.8rem; margin-top: 0.55rem; color: var(--bz-text-muted); font-family: var(--bz-sans); font-size: 0.9rem; }
+.password-feedback strong { color: var(--bz-text); }
 .auth-submit { width: 100%; margin-top: 0.5rem; }
 .auth-switch { margin-top: 1.25rem; }
 .auth-page { width: min(100%, 28rem); min-width: 0; margin-inline: auto; padding-block: 1rem 3rem; }

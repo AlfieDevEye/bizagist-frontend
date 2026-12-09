@@ -45,6 +45,7 @@ function renderAuthPage(path, element, user = null, refresh = vi.fn().mockResolv
           </Routes>
           <LocationText />
         </MemoryRouter>
+        <ToastRegion />
       </AuthContext.Provider>
     </ToastProvider>,
   );
@@ -134,16 +135,133 @@ describe('login and registration forms', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Too many attempts. Try again later.');
   });
 
+  it('validates a pasted name with digits and filters digits while typing', async () => {
+    const { unmount } = renderAuthPage('/register', <RegisterPage />);
+    const pastedName = screen.getByLabelText('Name');
+    fireEvent.paste(pastedName, { clipboardData: { getData: () => '1212' } });
+    fireEvent.change(pastedName, { target: { value: '1212' }, inputType: 'insertFromPaste' });
+    fireEvent.blur(pastedName);
+
+    expect(pastedName.value).toBe('1212');
+    expect(await screen.findByText('Use letters, spaces, hyphens, apostrophes, or full stops only.')).toBeTruthy();
+
+    unmount();
+    renderAuthPage('/register', <RegisterPage />);
+    const typedName = screen.getByLabelText('Name');
+    fireEvent.change(typedName, { target: { value: 'Jane2 Reader' } });
+    expect(typedName.value).toBe('Jane Reader');
+  });
+
+  it('shows an email format error after the field is blurred', async () => {
+    renderAuthPage('/register', <RegisterPage />);
+    const email = screen.getByLabelText('Email');
+    fireEvent.change(email, { target: { value: '1212@gmail' } });
+    fireEvent.blur(email);
+
+    expect(await screen.findByText('Enter a full email like name@example.com.')).toBeTruthy();
+    expect(email.getAttribute('aria-invalid')).toBe('true');
+    expect(email.getAttribute('aria-describedby')).toContain('register-email-error');
+  });
+
+  it('updates every password checklist item as its condition changes', () => {
+    renderAuthPage('/register', <RegisterPage />);
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Jane Reader' } });
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'jane@example.com' } });
+    const password = screen.getByLabelText('Password');
+    const scenarios = [
+      ['8 to 15 characters', 'Sun#42'],
+      ['One uppercase letter', 'sun#rise42'],
+      ['One lowercase letter', 'SUN#RISE42'],
+      ['One number', 'Sun#risexx'],
+      ['One special character', 'Sunrise42'],
+      ['No spaces', 'Sun #rise42'],
+      ['Not a common password', 'password'],
+      ['Does not contain your name or email', 'Jane#Rise42'],
+    ];
+
+    for (const [label, invalidPassword] of scenarios) {
+      fireEvent.change(password, { target: { value: invalidPassword } });
+      expect(screen.getByText(label).parentElement.textContent).toContain('not met');
+      fireEvent.change(password, { target: { value: 'Sun#rise42' } });
+      expect(screen.getByText(label).parentElement.textContent).toContain('met');
+    }
+  });
+
+  it('limits registration passwords to 15 characters', () => {
+    renderAuthPage('/register', <RegisterPage />);
+    const password = screen.getByLabelText('Password');
+    fireEvent.change(password, { target: { value: 'Sun#rise42123456' } });
+
+    expect(password.maxLength).toBe(15);
+    expect(password.value).toHaveLength(15);
+    expect(screen.getByText('15 / 15')).toBeTruthy();
+  });
+
+  it('does not call the registration API for invalid fields and focuses the first summary field', async () => {
+    renderAuthPage('/register', <RegisterPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+
+    expect(register).not.toHaveBeenCalled();
+    expect(await screen.findByRole('link', { name: 'Name: Name is required.' })).toBeTruthy();
+    expect(await screen.findByText('Please fix the highlighted fields.')).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Name')));
+  });
+
+  it('submits a valid registration password', async () => {
+    register.mockResolvedValueOnce({});
+    renderAuthPage('/register', <RegisterPage />);
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Jane Reader' } });
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'jane@example.com' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Sun#rise42' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+
+    await waitFor(() => expect(register).toHaveBeenCalledWith({
+      name: 'Jane Reader',
+      email: 'jane@example.com',
+      password: 'Sun#rise42',
+    }));
+  });
+
+  it('maps Backend 400 field errors to the inline message and summary', async () => {
+    register.mockRejectedValueOnce({
+      status: 400,
+      fields: [{ field: 'email', message: 'Email is already in use.' }],
+    });
+    renderAuthPage('/register', <RegisterPage />);
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Jane Reader' } });
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'jane@example.com' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Sun#rise42' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+
+    const email = screen.getByLabelText('Email');
+    expect(await screen.findByRole('link', { name: 'Email: Email is already in use.' })).toBeTruthy();
+    expect(await screen.findByText('Email is already in use.')).toBeTruthy();
+    expect(email.getAttribute('aria-describedby')).toContain('register-email-error');
+    await waitFor(() => expect(document.activeElement).toBe(email));
+  });
+
   it('shows a duplicate-email 409 inline during registration', async () => {
     register.mockRejectedValue({ status: 409 });
     renderAuthPage('/register', <RegisterPage />);
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Reader Name' } });
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'reader@example.test' } });
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret123' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Sun#rise42' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
     const email = screen.getByLabelText('Email');
     expect(await screen.findByText('An account with this email already exists.')).toBeTruthy();
     expect(email.getAttribute('aria-describedby')).toContain('register-email-error');
+    expect(screen.queryByText(/Please check the following fields/)).toBeNull();
+  });
+
+  it('allows simple passwords during login without registration strength checks', async () => {
+    login.mockResolvedValueOnce({});
+    renderAuthPage('/login', <LoginPage />);
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'reader@example.test' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'x' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    await waitFor(() => expect(login).toHaveBeenCalledWith({ email: 'reader@example.test', password: 'x' }));
+    expect(screen.queryByText(/Password must/)).toBeNull();
   });
 
   it('toggles password visibility with an announced pressed state', () => {
