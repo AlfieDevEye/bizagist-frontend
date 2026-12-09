@@ -11,7 +11,13 @@ export const normalizeApiError = (error) => {
   };
 };
 
-export const apiClient = axios.create({ baseURL: '/api/v1', withCredentials: true });
+const configuredApiBaseUrl = import.meta.env.VITE_BASE_URL?.trim();
+const defaultApiBaseUrl = import.meta.env.DEV
+  ? '/api/v1'
+  : 'https://bizagist-backend.vercel.app/api/v1';
+const apiBaseUrl = (configuredApiBaseUrl || defaultApiBaseUrl).replace(/\/+$/, '');
+
+export const apiClient = axios.create({ baseURL: apiBaseUrl, withCredentials: true });
 
 apiClient.interceptors.request.use((config) => {
   if (['post', 'patch', 'put', 'delete'].includes(config.method?.toLowerCase())) {
